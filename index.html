@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0B0C0E">
+<title>簡易色燈模擬器</title><!-- b:2026.12.15 -->
+<style>
+  :root{
+    color-scheme: dark;
+    --bg:#0B0C0E;
+    --s1:#14161A;
+    --s2:#1B1E24;
+    --s3:#252931;
+    --outline:rgba(255,255,255,.085);
+    --outline-2:rgba(255,255,255,.17);
+    --on:#E7E9EE;
+    --on-var:#A3A9B5;
+    --primary:#5FD3C8;
+    --state:rgba(255,255,255,.08);
+  }
+  *{ box-sizing:border-box; }
+  html, body{
+    margin:0; height:100%;
+    -webkit-tap-highlight-color:transparent;
+    overscroll-behavior:none;
+  }
+  body{
+    background:radial-gradient(130% 80% at 50% -10%, #171B22 0%, #0B0C0E 60%) fixed;
+    color:var(--on);
+    font-family:"Roboto","Noto Sans TC",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+    height:100dvh;
+    display:flex;
+    flex-direction:column;
+    padding-bottom:env(safe-area-inset-bottom);
+    user-select:none;
+  }
+
+  /* ---------- 顶栏 App Bar ---------- */
+  .appbar{
+    flex:0 0 auto;
+    height:54px;
+    padding:0 14px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .appbar h1{
+    margin:0;
+    min-width:0;
+    font-size:15px;
+    font-weight:600;
+    letter-spacing:.2px;
+    line-height:1.45;
+    white-space:nowrap;
+    overflow:hidden;
+    padding-bottom:3px;
+    margin-bottom:-3px;
+    text-overflow:ellipsis;
+  }
+  .appbar .au{
+    color:inherit;
+    font-size:inherit;
+    font-weight:inherit;
+    letter-spacing:inherit;
+    text-decoration:underline;
+    text-decoration-thickness:1px;
+    text-underline-offset:3px;
+    text-decoration-color:rgba(231,233,238,.55);
+  }
+  .appbar .au:active{ color:var(--primary); }
+  .icon-btn{
+    flex:0 0 auto;
+    height:32px;
+    padding:0 11px;
+    display:flex;
+    align-items:center;
+    gap:5px;
+    border:1px solid var(--outline-2);
+    border-radius:8px;
+    background:transparent;
+    color:var(--on-var);
+    font:inherit;
+    font-size:11px;
+    font-weight:500;
+    cursor:pointer;
+    transition:background .15s, color .15s, transform .1s;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .icon-btn:active{
+    background:var(--state);
+    color:var(--on);
+    transform:scale(.96);
+  }
+  .icon-btn svg{ width:13px; height:13px; }
+
+  /* ---------- 主体画布 ---------- */
+  .stage{
+    position:relative;
+    flex:1 1 auto;
+    min-height:0;
+    margin:0 12px;
+    border-radius:18px;
+    overflow:hidden;
+    background:#000;
+    border:1px solid var(--outline);
+    box-shadow:0 10px 30px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.02);
+  }
+  .stage canvas{ display:block; position:absolute; inset:0; width:100%; height:100%; }
+  .pos-chip{
+    position:absolute;
+    right:9px;
+    top:9px;
+    padding:3px 11px;
+    border-radius:99px;
+    background:rgba(9,11,15,.60);
+    border:1px solid rgba(255,255,255,.10);
+    -webkit-backdrop-filter:blur(6px);
+    backdrop-filter:blur(6px);
+    font-size:10px;
+    letter-spacing:.3px;
+    color:rgba(231,233,238,.88);
+    white-space:nowrap;
+    pointer-events:none;
+    font-variant-numeric:tabular-nums;
+  }
+
+  /* ---------- 卡片 ---------- */
+  .card{
+    flex:0 0 auto;
+    margin:10px 12px 0;
+    padding:10px 13px 11px;
+    border-radius:16px;
+    background:linear-gradient(180deg, var(--s2) 0%, var(--s1) 100%);
+    border:1px solid var(--outline);
+    box-shadow:0 2px 10px rgba(0,0,0,.35);
+  }
+  .card-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin-bottom:4px;
+  }
+  .card-title{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    font-size:11px;
+    font-weight:600;
+    letter-spacing:.9px;
+    color:var(--on-var);
+  }
+  .card-title .bar{
+    width:3px; height:11px;
+    border-radius:2px;
+    background:var(--primary);
+  }
+
+  /* ---------- 滑杆行 ---------- */
+  .row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    height:36px;
+  }
+  .lbl{
+    flex:0 0 auto;
+    width:70px;
+    font-size:12px;
+    color:var(--on-var);
+    letter-spacing:.2px;
+    white-space:nowrap;
+  }
+  .lblBtn{
+    cursor:pointer;
+    transition:color .12s;
+    -webkit-user-select:none;
+    user-select:none;
+  }
+  .lblBtn:active{ color:var(--primary); }
+  .lblBtn.off{ color:#6B7280; text-decoration:line-through; }
+
+  .sl{
+    position:relative;
+    flex:1 1 auto;
+    min-width:0;
+    height:24px;
+    display:flex;
+    align-items:center;
+    touch-action:pan-y;
+    cursor:pointer;
+    -webkit-user-select:none;
+    user-select:none;
+    -webkit-touch-callout:none;
+  }
+  .sl .track{
+    position:absolute;
+    left:0; right:0;
+    height:6px;
+    border-radius:3px;
+    background:#3A3F47;
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.55);
+  }
+  /* 白平衡互補色標記：目前白平衡下，光線色相落在此處時相機會呈現白光 */
+  .sl .mk{
+    position:absolute;
+    top:50%; left:0;
+    width:2px; height:16px;
+    border-radius:1px;
+    transform:translate(-50%,-50%);
+    box-shadow:0 0 0 1px rgba(0,0,0,.60);
+    pointer-events:none;
+    display:none;
+  }
+  .sl .thumb{
+    position:absolute;
+    top:50%;
+    width:18px; height:18px;
+    border-radius:50%;
+    background:#F7F8FA;
+    border:1px solid rgba(0,0,0,.45);
+    transform:translate(-50%,-50%);
+    /* 外深內白雙環：無論圓點本身是什麼顏色都與軌道可分辨 */
+    box-shadow:0 0 0 2px rgba(255,255,255,.85), 0 2px 6px rgba(0,0,0,.65);
+    pointer-events:none;
+    transition:box-shadow .12s;
+  }
+  .sl:active .thumb{
+    box-shadow:0 0 0 3px rgba(255,255,255,.95), 0 3px 9px rgba(0,0,0,.75);
+  }
+
+  .val{
+    flex:0 0 auto;
+    min-width:56px;
+    text-align:right;
+    font-size:12px;
+    font-weight:600;
+    color:var(--on);
+    font-variant-numeric:tabular-nums;
+    padding:3px 6px;
+    border-radius:7px;
+    background:rgba(255,255,255,.05);
+    border:1px solid transparent;
+    transition:background .12s, border-color .12s;
+  }
+  .val.editable{ cursor:text; }
+  .val.editable:active{ background:rgba(255,255,255,.10); }
+  .val-in{
+    width:100%;
+    min-width:44px;
+    padding:0;
+    border:none;
+    outline:none;
+    background:transparent;
+    color:var(--on);
+    font:inherit;
+    font-weight:600;
+    text-align:right;
+  }
+
+  /* ---------- 分段控件 ---------- */
+  .seg{
+    display:flex;
+    gap:3px;
+    padding:3px;
+    border-radius:9px;
+    background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,255,255,.06);
+  }
+  .seg-btn{
+    display:flex;
+    align-items:center;
+    gap:5px;
+    height:26px;
+    padding:0 10px;
+    border:none;
+    border-radius:7px;
+    background:transparent;
+    color:var(--on-var);
+    font:inherit;
+    font-size:11px;
+    font-weight:500;
+    cursor:pointer;
+    transition:background .15s, color .15s;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .seg-btn .dot{
+    width:7px; height:7px;
+    border-radius:50%;
+    background:#5A6069;
+    transition:background .15s, opacity .15s, box-shadow .15s;
+  }
+  .seg-btn.on{
+    background:rgba(255,255,255,.13);
+    color:#fff;
+  }
+  .seg-btn.on .dot{ box-shadow:0 0 0 3px rgba(255,255,255,.09); }
+
+  .gap{ flex:0 0 auto; height:10px; }
+</style>
+</head>
+<body>
+
+  <!-- 1. 標題與復位 -->
+  <header class="appbar">
+    <h1>簡易色燈模擬器 - 作者：<a id="au" class="au" target="_blank" rel="noopener"></a></h1>
+    <button id="resetBtn" class="icon-btn" aria-label="復位燈位">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12a9 9 0 1 0 3-6.7"></path>
+        <path d="M3 4v5h5"></path>
+      </svg>
+      <span>復位</span>
+    </button>
+  </header>
+
+  <!-- 2. 主體及燈位調節 -->
+  <main id="stage" class="stage">
+    <canvas id="preview"></canvas>
+    <canvas id="overlay" style="touch-action:none"></canvas>
+    <div id="posTxt" class="pos-chip">1號燈 67°</div>
+  </main>
+
+  <!-- 3. 白平衡與背景亮度 -->
+  <section class="card">
+    <div class="card-head">
+      <div class="card-title"><span class="bar"></span>白平衡 WB</div>
+    </div>
+    <div class="row">
+      <span class="lbl lblBtn" id="lblK" title="點擊回到 5500K">色溫 K</span>
+      <div class="sl" id="sK"><div class="track"></div><div class="thumb"></div></div>
+      <span class="val" id="vK">5500K</span>
+    </div>
+    <div class="row">
+      <span class="lbl lblBtn" id="lblGM" title="點擊回到 0">色偏 G–M</span>
+      <div class="sl" id="sGM"><div class="track"></div><div class="thumb"></div></div>
+      <span class="val" id="vGM">0</span>
+    </div>
+    <div class="row">
+      <span class="lbl lblBtn" id="lblBA" title="點擊回到 0">色偏 A–B</span>
+      <div class="sl" id="sBA"><div class="track"></div><div class="thumb"></div></div>
+      <span class="val" id="vBA">0</span>
+    </div>
+    <div class="row">
+      <span class="lbl lblBtn" id="lblAmb" title="點擊回到 25%">背景亮度</span>
+      <div class="sl" id="sAmb"><div class="track"></div><div class="thumb"></div></div>
+      <span class="val" id="vAmb">25%</span>
+    </div>
+    <div class="row">
+      <span class="lbl lblBtn" id="lblSub" title="環境光打在主體上的強度，點擊回到 40%">環境光影響</span>
+      <div class="sl" id="sSub"><div class="track"></div><div class="thumb"></div></div>
+      <span class="val" id="vSub">40%</span>
+    </div>
+  </section>
+
+  <!-- 4. 燈具參數：切換鈕在標題列右側 -->
+  <footer class="card">
+    <div class="card-head">
+      <div class="card-title"><span class="bar"></span>燈具控制</div>
+      <div class="seg">
+        <button id="tab1" class="seg-btn on"><span class="dot"></span>1號燈</button>
+        <button id="tab2" class="seg-btn"><span class="dot"></span>2號燈</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="lbl" title="軌道上的細線＝白光還原色相：在目前白平衡下，打這個色相的光會被相機還原成白色">色相</span>
+      <div class="sl" id="sHue"><div class="track"></div><div class="mk" id="mkHue"></div><div class="thumb"></div></div>
+      <span class="val" id="vHue">25°</span>
+    </div>
+    <div class="row">
+      <span class="lbl">飽和</span>
+      <div class="sl" id="sSat"><div class="track"></div><div class="thumb"></div></div>
+      <span class="val" id="vSat">80%</span>
+    </div>
+    <div class="row">
+      <span class="lbl lblBtn" id="lblPow" title="點擊開 / 關燈">強度</span>
+      <div class="sl" id="sPow"><div class="track"></div><div class="thumb"></div></div>
+      <span class="val" id="vPow">90%</span>
+    </div>
+  </footer>
+
+  <!-- 5. 底部留白，避免誤觸系統手勢區 -->
+  <div class="gap"></div>
+
+<script>
+/* ============================================================
+   一、色彩空間矩陣
+   世界座標：x 向右、y 向上、z 指向相機
+   ============================================================ */
+
+var M_XYZ2SRGB = [
+  [ 3.2404542, -1.5371385, -0.4985314],
+  [-0.9692660,  1.8760108,  0.0415560],
+  [ 0.0556434, -0.2040259,  1.0572252]
+];
+
+function mm(A, B){
+  var C = [[0,0,0],[0,0,0],[0,0,0]];
+  for(var i=0;i<3;i++) for(var j=0;j<3;j++)
+    C[i][j] = A[i][0]*B[0][j] + A[i][1]*B[1][j] + A[i][2]*B[2][j];
+  return C;
+}
+function mv(A, v){
+  return [
+    A[0][0]*v[0] + A[0][1]*v[1] + A[0][2]*v[2],
+    A[1][0]*v[0] + A[1][1]*v[1] + A[1][2]*v[2],
+    A[2][0]*v[0] + A[2][1]*v[1] + A[2][2]*v[2]
+  ];
+}
+function inv3(m){
+  var a=m[0][0],b=m[0][1],c=m[0][2],
+      d=m[1][0],e=m[1][1],f=m[1][2],
+      g=m[2][0],h=m[2][1],i=m[2][2];
+  var A = e*i - f*h, B = f*g - d*i, C = d*h - e*g;
+  var det = a*A + b*B + c*C;
+  if(!isFinite(det) || Math.abs(det) < 1e-12) return [[1,0,0],[0,1,0],[0,0,1]];
+  var s = 1/det;
+  return [
+    [A*s, (c*h - b*i)*s, (b*f - c*e)*s],
+    [B*s, (a*i - c*g)*s, (c*d - a*f)*s],
+    [C*s, (b*g - a*h)*s, (a*e - b*d)*s]
+  ];
+}
+function diag3(v){ return [[v[0],0,0],[0,v[1],0],[0,0,v[2]]]; }
+function mixM(A, k){
+  return [
+    [(1-k) + k*A[0][0], k*A[0][1],        k*A[0][2]],
+    [k*A[1][0],        (1-k) + k*A[1][1], k*A[1][2]],
+    [k*A[2][0],         k*A[2][1],        (1-k) + k*A[2][2]]
+  ];
+}
+
+/* ============================================================
+   二、色溫 + 四象限色偏 → 3×3 通道增益
+   K 值在普朗克軌跡上定位白點；G–M 沿 CIE 1960 uv 的 v 軸、
+   色偏另以 raw 通道增益實作，見 tintDiag。
+   ============================================================ */
+
+function cctToXY(T){
+  if(!isFinite(T) || T <= 0) T = 5500;
+  var x;
+  if(T <= 4000){
+    x = -0.2661239e9/(T*T*T) - 0.2343589e6/(T*T) + 0.8776956e3/T + 0.179910;
+  } else {
+    x = -3.0258469e9/(T*T*T) + 2.1070379e6/(T*T) + 0.2226347e3/T + 0.240390;
+  }
+  var y;
+  if(T <= 2222){
+    y = -1.1063814*x*x*x - 1.34811020*x*x + 2.18555832*x - 0.20219683;
+  } else if(T <= 4000){
+    y = -0.9549476*x*x*x - 1.37418593*x*x + 2.09137015*x - 0.16748867;
+  } else {
+    y = 3.0817580*x*x*x - 5.87338670*x*x + 3.75112997*x - 0.37001483;
+  }
+  return [x, y];
+}
+function xy2uv(x, y){
+  var d = -2*x + 12*y + 3;
+  return [4*x/d, 9*y/d];
+}
+function uv2xy(u, v){
+  var d = 6*u - 16*v + 12;
+  return [9*u/d, 4*v/d];
+}
+function xyY2XYZ(x, y, Y){ return [x/y*Y, Y, (1-x-y)/y*Y]; }
+
+function wbWhitePoint(K){
+  var xy = cctToXY(K);
+  return [xy[0], xy[1]];
+}
+
+/* 色偏：以相機 raw 通道增益實作，等同相機「自訂白平衡」的手動微調。
+   方向與滑桿軌道一致：
+   G–M 右端偏洋紅（壓 G、抬 R/B）、左端偏綠（抬 G、壓 R/B）；
+   A–B 右端偏藍（抬 B、壓 R）、左端偏琥珀（抬 R、壓 B）。
+   三通道增益最後以亮度歸一化，推到極值也不會整體過曝或發黑，
+   只會讓中性灰明顯染色 */
+function tintDiag(gm, ba){
+  var t = gm/9, u = ba/9;
+  var dR = Math.pow(2.2, -u + t*0.5);
+  var dG = Math.pow(2.2, -t);
+  var dB = Math.pow(2.2,  u + t*0.5);
+  var lum = 0.2126*dR + 0.7152*dG + 0.0722*dB;
+  return [dR/lum, dG/lum, dB/lum];
+}
+
+var CROSSTALK = 0.15;
+var M_CAM     = mixM(M_XYZ2SRGB, CROSSTALK);
+var M_CAM_INV = inv3(M_CAM);
+
+
+function rawGain(K){
+  var wp = wbWhitePoint(K);
+  var xw = wp[0], yw = wp[1];
+  if(!isFinite(xw) || !isFinite(yw) || Math.abs(yw) < 1e-6)
+    return [[1,0,0],[0,1,0],[0,0,1]];
+  var whiteLin = mv(M_XYZ2SRGB, xyY2XYZ(xw, yw, 1));
+  var rawW = mv(M_CAM, whiteLin);
+  /* 先把各通道抬到正數，再對增益做硬上限，
+     避免個別通道趨零時比值爆炸造成畫面突然爆亮 */
+  var e2 = 1e-4;
+  var r0 = Math.max(rawW[0], e2);
+  var r1 = Math.max(rawW[1], e2);
+  var r2 = Math.max(rawW[2], e2);
+  function gz(v){
+    if(!isFinite(v) || v <= 0) return 1;
+    return Math.min(8, Math.max(0.125, v));
+  }
+  var g = [ gz(r1/r0), 1, gz(r1/r2) ];
+  return mm(M_CAM_INV, mm(diag3(g), M_CAM));
+}
+/* 場景光源基準 5500K：設定等於基準時矩陣為單位陣，
+   畫面保持中性；偏離基準才產生色偏 */
+var M_BASE = rawGain(5500);
+var M_BASE_INV = inv3(M_BASE);
+function buildShiftMatrix(K, gm, ba){
+  return mm(mm(M_BASE_INV, rawGain(K)), diag3(tintDiag(gm, ba)));
+}
+
+/* ============================================================
+   三、色彩工具
+   ============================================================ */
+
+function hsv2rgb(h, s, v){
+  h = ((h % 1) + 1) % 1;
+  var i = Math.floor(h * 6), f = h * 6 - i;
+  var p = v*(1-s), q = v*(1-f*s), t = v*(1-(1-f)*s);
+  switch(i){
+    case 0: return [v, t, p];
+    case 1: return [q, v, p];
+    case 2: return [p, v, t];
+    case 3: return [p, q, v];
+    case 4: return [t, p, v];
+    default:return [v, p, q];
+  }
+}
+function srgbToLinear(c){
+  return c <= 0.04045 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4);
+}
+var SRGB_LUT = new Float32Array(1025);
+for(var li=0; li<=1024; li++){
+  var lc = li/1024;
+  SRGB_LUT[li] = lc <= 0.0031308 ? lc*12.92 : 1.055*Math.pow(lc, 1/2.4) - 0.055;
+}
+function lin2srgb(c){
+  if(!isFinite(c) || c <= 0) return 0;
+  if(c >= 1) return 1;
+  return SRGB_LUT[(c*1024)|0];
+}
+function clamp255(v){
+  if(!isFinite(v)) return 0;
+  return v <= 0 ? 0 : (v >= 255 ? 255 : Math.round(v));
+}
+function aces(x){
+  if(!isFinite(x) || x <= 0) return 0;
+  var v = (x*(2.51*x + 0.03)) / (x*(2.43*x + 0.59) + 0.14);
+  return v <= 0 ? 0 : (v >= 1 ? 1 : v);
+}
+function lightLin(hue, sat){
+  var c = hsv2rgb(hue/360, sat/100, 1);
+  return [srgbToLinear(c[0]), srgbToLinear(c[1]), srgbToLinear(c[2])];
+}
+function lightCss(hue, sat, a){
+  var c = hsv2rgb(hue/360, sat/100, 1);
+  var R = Math.round(c[0]*255), G = Math.round(c[1]*255), B = Math.round(c[2]*255);
+  return a === undefined ? 'rgb('+R+','+G+','+B+')' : 'rgba('+R+','+G+','+B+','+a+')';
+}
+
+/* ============================================================
+   四、場景狀態與材質
+   ============================================================ */
+
+/* 場景基準照明取中性等能白：灰卡在中性白平衡下必須呈現 R=G=B，
+   否則身體與背景會帶一層洗不掉的暖調，看起來「髒」 */
+var AMB_LIN = [1, 1, 1];
+
+var DEFAULT = {
+  K: 5500, gm: 0, ba: 0, ambient: 25, ambSub: 40,
+  lights: [
+    { az: 67, hue: 25,  sat: 80, power: 90 },
+    { az: 255, hue: 205, sat: 70, power: 60 }
+  ]
+};
+var state = JSON.parse(JSON.stringify(DEFAULT));
+
+/* 反照率（線性域）：臉部為亞洲膚色，身體為 18% 中性灰（三通道嚴格相等） */
+var SKIN  = [ 0.850, 0.550, 0.400 ];       // 亞洲膚色線性 albedo
+var GRAY18 = 0.180;                        // 18% 灰卡反射率，經色調映射後 ≈ sRGB 118
+var CLOTH = [ GRAY18, GRAY18, GRAY18 ];
+
+var ELEV = 18 * Math.PI/180;
+
+/* ------------------------------------------------------------
+   古典石膏胸像高度場（大衛像氣質）
+   外形以多段橢圓 SDF 平滑並集：顱頂與面部、下頜、頸，
+   頸部向下延伸出畫外，底部不再出現基座；表面僅保留鼻部浮雕。
+   單位皆為 RH（畫布高度），y 軸向上。
+   ------------------------------------------------------------ */
+
+var HEAD_CY = 0.285, HEAD_HW = 0.126, HEAD_HH = 0.165;
+
+/* 部件：[cx, cy, rx, ry, 凸起高度] */
+var PARTS = [
+  [ 0.000,  0.240, 0.128, 0.168, 0.062],  // 顱頂與面部合為一體，避免交界脊線
+  [ 0.004,  0.132, 0.090, 0.070, 0.054],  // 下頜
+  [ 0.000,  0.012, 0.056, 0.092, 0.044],  // 頸
+  [ 0.000, -0.152, 0.165, 0.122, 0.048]   // 肩與上胸：構成半身肖像，下緣出畫
+];
+
+function ellipseSDF(x, y, cx, cy, rx, ry){
+  var dx = (x - cx)/rx, dy = (y - cy)/ry;
+  var k = Math.sqrt(dx*dx + dy*dy);
+  return (k - 1) * Math.min(rx, ry);
+}
+function boxSDF(x, y, cx, cy, hw, hh){
+  var dx = Math.abs(x - cx) - hw;
+  var dy = Math.abs(y - cy) - hh;
+  var ax = dx > 0 ? dx : 0;
+  var ay = dy > 0 ? dy : 0;
+  var mn = dx > dy ? dx : dy;
+  return Math.sqrt(ax*ax + ay*ay) + (mn < 0 ? mn : 0);
+}
+function smin(a, b, k){
+  var h = (k - Math.abs(a - b))/k;
+  if(h < 0) h = 0;
+  return (a < b ? a : b) - h*h*k*0.25;
+}
+function fieldAt(x, y){
+  var d = ellipseSDF(x, y, PARTS[0][0], PARTS[0][1], PARTS[0][2], PARTS[0][3]);
+  for(var i = 1; i < PARTS.length; i++){
+    var p = PARTS[i];
+    d = smin(d, ellipseSDF(x, y, p[0], p[1], p[2], p[3]), 0.062);
+  }
+  return d;
+}
+
+function smoothMask(t){
+  if(t <= 0) return 1;
+  if(t >= 1) return 0;
+  return 1 - t*t*(3 - 2*t);
+}
+function band(v, c, hw){
+  var d = Math.abs(v - c)/hw;
+  if(d >= 1) return 0;
+  return 1 - d*d*(3 - 2*d);
+}
+function sideMask(x, a){
+  var d = Math.abs(x)/a;
+  if(d >= 1) return 0;
+  return 1 - d*d*(3 - 2*d);
+}
+function bump(dx, dy, rx, ry){
+  var r2 = (dx/rx)*(dx/rx) + (dy/ry)*(dy/ry);
+  if(r2 >= 1) return 0;
+  var t = 1 - r2;
+  return t*t;
+}
+
+/* 單一部件的高度貢獻
+   用 (1-d2)^1.5 取代 sqrt(1-d2)：邊緣斜率收斂為 0，
+   避免數值梯度在輪廓處爆出極端法線，產生不均勻色塊 */
+function partBump(x, y, cx, cy, rx, ry, peak){
+  var dx = (x - cx)/rx, dy = (y - cy)/ry;
+  var d2 = dx*dx + dy*dy;
+  if(d2 >= 1) return 0;
+  var t = 1 - d2;
+  return peak * t * Math.sqrt(t);
+}
+/* 方形基座：平頂帶倒角 */
+function boxBump(x, y, cx, cy, hw, hh, peak){
+  var dx = Math.abs(x - cx) - hw;
+  var dy = Math.abs(y - cy) - hh;
+  var d = dx > dy ? dx : dy;
+  if(d >= 0) return 0;
+  var t = -d/0.030;
+  if(t > 1) t = 1;
+  return peak * t*t*(3 - 2*t);
+}
+function smaxH(a, b, k){
+  if(a <= 0) return b;
+  if(b <= 0) return a;
+  var h = 0.5 + 0.5*(a - b)/k;
+  if(h < 0) h = 0; else if(h > 1) h = 1;
+  return a*h + b*(1 - h) + k*h*(1 - h);
+}
+
+/* 表面只保留平滑顱形，不再疊加卷髮球體，
+   以消除因球體堆疊造成的明暗斑塊 */;
+
+/* 表面只保留鼻部：其他五官無助於判斷光色，一律移除。
+   鼻部加大並採半球剖面（中心平、邊緣斜率收斂），
+   使鼻樑兩側與鼻底產生清晰可辨的受光面與陰影面 */
+function detailH(x, y){
+  /* 鼻：窄脊。橫向收邊要快，才能讓鼻樑兩側形成明確的受光面與陰影面；
+     剖面過寬會把整個臉頰一起抬高，看起來就成了凹凸不平 */
+  var rx = 0.032, ry = 0.078, cy = 0.196;
+  var dx = x/rx, dy = (y - cy)/ry;
+  var r2 = dx*dx + dy*dy;
+  if(r2 >= 1) return 0;
+  /* 純 (1-r2)^2 剖面：邊界與中心斜率皆為零，
+     不會在鼻底爆出朝上的法線（那正是背光卻打亮鼻子的原因） */
+  var t = 1 - r2;
+  return 0.080 * t*t;
+}
+
+/* 總高度場：由有號距離場驅動的鼓形曲面 + 鼻部浮雕。
+   直接用橢圓並集算高度，可避免各部件交界處產生脊線（臉部凹凸不平的來源） */
+var DEPTH = 0.125;   // 邊緣到中心的深度過渡帶
+var TMAX  = 0.092;   // 中心最大凸出
+
+function surfaceH(x, y){
+  var z = 0, i, p;
+  for(i = 0; i < PARTS.length; i++){
+    p = PARTS[i];
+    z = smaxH(z, partBump(x, y, p[0], p[1], p[2], p[3], p[4]), 0.022);
+  }
+  if(z <= 0) return 0;
+  /* 細節僅在曲面內部疊加，靠邊緣時淡出，避免輪廓處法線跳變 */
+  var fade = z/0.020;
+  if(fade > 1) fade = 1;
+  return z + detailH(x, y)*fade;
+}
+
+/* ============================================================
+   五、渲染
+   ============================================================ */
+
+var stage  = document.getElementById('stage');
+var pv     = document.getElementById('preview');
+var ov     = document.getElementById('overlay');
+var pctx   = pv.getContext('2d', { alpha:false });
+var octx   = ov.getContext('2d');
+var off    = document.createElement('canvas');
+var offctx = off.getContext('2d', { alpha:false });
+
+var RW = 1, RH = 1, CW = 1, CH = 1, DPR = 1;
+var imgData = null, buf = null;
+var dirty = true;
+var budget = 330000;
+
+function resize(){
+  var r = stage.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  CW = Math.max(1, Math.round(r.width));
+  CH = Math.max(1, Math.round(r.height));
+  pv.width  = Math.round(CW*DPR);  pv.height = Math.round(CH*DPR);
+  ov.width  = Math.round(CW*DPR);  ov.height = Math.round(CH*DPR);
+  var s = Math.min(1, Math.sqrt(budget / (pv.width * pv.height)));
+  RW = Math.max(1, Math.round(pv.width * s));
+  RH = Math.max(1, Math.round(pv.height * s));
+  off.width = RW; off.height = RH;
+  imgData = offctx.createImageData(RW, RH);
+  buf = imgData.data;
+  dirty = true;
+}
+
+/* 方位角 az：0° 在畫面正下方（相機側），順時針遞增。
+   順時針在螢幕上是 下→左→上→右，故 30° 偏左前、67° 更偏左。 */
+/* 光源方向（由表面指向光源）：螢幕右 = 世界 +x，螢幕下 = 世界 -y */
+function lightDir(az){
+  var a = az * Math.PI/180;
+  var ce = Math.cos(ELEV);
+  return [ -ce*Math.sin(a), Math.sin(ELEV), ce*Math.cos(a) ];
+}
+
+function render(){
+  var M    = buildShiftMatrix(state.K, state.gm, state.ba);
+  /* 背景亮度只決定背景牆；環境光對主體的照明由 ambSub 單獨控制，
+     兩者解耦後，背景可以拉亮而不沖淡燈光在主體上的變色 */
+  var eAmb = state.ambient/100;
+  var eSub = state.ambSub/100;
+
+  var lights = state.lights.map(function(L){
+    return { dir: lightDir(L.az), lin: lightLin(L.hue, L.sat), power: L.power/100 * 1.15 };
+  });
+  var nL = lights.length;
+
+  /* 取景：半身肖像。頭頂留 9% 空白，肩胸下緣自然出畫 */
+  var scale = RH * 1.48;
+  var cx = RW * 0.50;
+  var cy = RH * 0.695;
+  var eps = 1.3 / scale;
+
+  for(var y=0; y<RH; y++){
+    var yw = -(y - cy)/scale;
+    for(var x=0; x<RW; x++){
+      var i = (y*RW + x) * 4;
+      var xw = (x - cx)/scale;
+
+      var f = fieldAt(xw, yw);
+      var r, gg, bb;
+
+      if(f < 0){
+        /* 數值梯度求法線 */
+        var hL = surfaceH(xw - eps, yw);
+        var hR = surfaceH(xw + eps, yw);
+        var hD = surfaceH(xw, yw - eps);
+        var hU = surfaceH(xw, yw + eps);
+        var nx = -(hR - hL)/(2*eps);
+        var ny =  (hU - hD)/(2*eps);
+        var nz = 1;
+        var nl = Math.sqrt(nx*nx + ny*ny + nz*nz) || 1;
+        nx /= nl; ny /= nl; nz /= nl;
+
+        /* 凹陷自遮蔽：細節高度越低越暗 */
+        var hC = detailH(xw, yw);
+        var ao = 1 + hC*16;
+        if(ao < 0.42) ao = 0.42; else if(ao > 1) ao = 1;
+
+        /* 材質：臉與頸為膚色，鎖骨以下（肩、胸）轉為中性灰 */
+        var mt = (yw + 0.092)/0.042;
+        if(mt < 0) mt = 0; else if(mt > 1) mt = 1;
+        var ar = CLOTH[0] + (SKIN[0] - CLOTH[0])*mt;
+        var ag = CLOTH[1] + (SKIN[1] - CLOTH[1])*mt;
+        var ab = CLOTH[2] + (SKIN[2] - CLOTH[2])*mt;
+
+        /* 半球環境光：朝上偏天空色，朝下偏地面反射 */
+        /* 半球環境光偏向上方：斜後方打光時正面自然轉暗，凸顯輪廓 */
+        var up = 0.5 + 0.5*ny;
+        /* 環境光對主體的照明：只受「環境光影響」滑桿控制，
+           ambSub=50% 時等效於 18% 灰卡的基準亮度 */
+        var ambK = eSub * 1.78 * (0.70 + 0.30*up*up) * ao;
+        var lr = ambK*AMB_LIN[0];
+        var lg = ambK*AMB_LIN[1];
+        var lb = ambK*AMB_LIN[2];
+        var sr = 0, sg = 0, sb = 0;
+
+        for(var k2=0; k2<nL; k2++){
+          var Lt = lights[k2];
+          var Lx = Lt.dir[0], Ly = Lt.dir[1], Lz = Lt.dir[2];
+
+          /* 漫反射：僅正面受光，背光面歸零。
+             光源繞到斜後方時不再照亮正面（鼻子不該被背光打亮） */
+          var ndl = nx*Lx + ny*Ly + nz*Lz;
+          /* 純 Lambert 且背光面嚴格鉗零：舊版 (ndl+0.05)/1.05 會給
+             每個面約 4.8% 的基底照明，導致燈繞到背後時鼻子正面仍被照亮。
+             鉗零後，斜後方光源只會在輪廓邊緣留下勾邊。 */
+          var diff = ndl/1.05;
+          if(diff < 0) diff = 0;
+          else if(diff > 1) diff = 1;
+
+          var wgt = Lt.power * diff * ao;
+          lr += wgt * Lt.lin[0];
+          lg += wgt * Lt.lin[1];
+          lb += wgt * Lt.lin[2];
+
+          /* 勾邊光：法線越接近垂直視線、光源越偏側後方，輪廓邊緣越亮。
+             只加在高光通道，讓斜後方光源形成細亮邊而非正面照明 */
+          var fres = 1 - nz;
+          var rim = fres*fres*fres*fres*fres*fres*fres * Math.max(0, ndl + 0.15) * Lt.power * 1.15 * 1.30 * ao;
+          sr += rim * Lt.lin[0];
+          sg += rim * Lt.lin[1];
+          sb += rim * Lt.lin[2];
+
+          /* 鏡面高光：只取光源色，高飽和時呈純燈色 */
+          var hx = Lx, hy = Ly, hz = Lz + 1;
+          var hl = Math.sqrt(hx*hx + hy*hy + hz*hz) || 1;
+          hx/=hl; hy/=hl; hz/=hl;
+          var ndh = nx*hx + ny*hy + nz*hz;
+          /* 高光仅在光源位於正面時產生：
+             斜後方的光不該在鼻樑上打出高光 */
+          if(ndh > 0 && ndl > 0.08){
+            var sp = Math.pow(ndh, 28) * Lt.power * 0.12 * ao;
+            sr += sp * Lt.lin[0];
+            sg += sp * Lt.lin[1];
+            sb += sp * Lt.lin[2];
+          }
+        }
+
+        r  = lr*ar + sr;
+        gg = lg*ag + sg;
+        bb = lb*ab + sb;
+
+        /* 輪廓抗鋸齒：貼近邊界時混入背景。
+           背景色須與下方真實背景完全一致（同樣乘暗角），
+           否則輪廓外側會出現一圈亮度不匹配的色環 */
+        var edgeT = -f/(1.4/scale);
+        if(edgeT < 1){
+          if(edgeT < 0) edgeT = 0;
+          var edbx = (x - RW*0.5)/(RW*0.5);
+          var edby = (y - RH*0.50)/(RH*0.80);
+          var evig = Math.max(0, 1 - 0.45*(edbx*edbx + edby*edby));
+          var bgr = eAmb*evig*0.18*AMB_LIN[0];
+          var bgg = eAmb*evig*0.18*AMB_LIN[1];
+          var bgb = eAmb*evig*0.18*AMB_LIN[2];
+          r  = r*edgeT  + bgr*(1 - edgeT);
+          gg = gg*edgeT + bgg*(1 - edgeT);
+          bb = bb*edgeT + bgb*(1 - edgeT);
+        }
+      } else {
+        /* 背景牆：只受環境光與白平衡影響，與燈具無關 */
+        var dbx = (x - RW*0.5)/(RW*0.5);
+        var dby = (y - RH*0.50)/(RH*0.80);
+        var vig = Math.max(0, 1 - 0.45*(dbx*dbx + dby*dby));
+        r  = eAmb*vig*0.18*AMB_LIN[0];
+        gg = eAmb*vig*0.18*AMB_LIN[1];
+        bb = eAmb*vig*0.18*AMB_LIN[2];
+      }
+
+      var cr = M[0][0]*r  + M[0][1]*gg + M[0][2]*bb;
+      var cg = M[1][0]*r  + M[1][1]*gg + M[1][2]*bb;
+      var cb = M[2][0]*r  + M[2][1]*gg + M[2][2]*bb;
+
+      buf[i]   = clamp255(255 * lin2srgb(aces(Math.max(0, cr))));
+      buf[i+1] = clamp255(255 * lin2srgb(aces(Math.max(0, cg))));
+      buf[i+2] = clamp255(255 * lin2srgb(aces(Math.max(0, cb))));
+      buf[i+3] = 255;
+    }
+  }
+
+  offctx.putImageData(imgData, 0, 0);
+  pctx.imageSmoothingEnabled = true;
+  pctx.imageSmoothingQuality = 'high';
+  pctx.drawImage(off, 0, 0, RW, RH, 0, 0, pv.width, pv.height);
+
+  drawOverlay();
+  dirty = false;
+}
+
+/* ============================================================
+   六、環繞燈軌（覆蓋層）
+   ============================================================ */
+
+function orbit(){
+  var cx = CW * 0.5;
+  var cy = CH * 0.42;
+  var rx = Math.min(CW * 0.42, CH * 0.50);
+  var ry = rx * 0.28;
+  return { cx:cx, cy:cy, rx:rx, ry:ry };
+}
+function lightPos(az, o){
+  var a = az * Math.PI/180;
+  return [ o.cx - o.rx*Math.sin(a), o.cy + o.ry*Math.cos(a) ];
+}
+
+function drawOverlay(){
+  octx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  octx.clearRect(0, 0, CW, CH);
+
+  var o = orbit();
+
+  octx.beginPath();
+  octx.ellipse(o.cx, o.cy, o.rx, o.ry, 0, 0, Math.PI*2);
+  octx.strokeStyle = dragIdx >= 0 ? 'rgba(255,255,255,.30)' : 'rgba(255,255,255,.12)';
+  octx.lineWidth = 1;
+  octx.setLineDash([4, 6]);
+  octx.stroke();
+  octx.setLineDash([]);
+
+  octx.textAlign = 'center';
+
+  /* 依方位角判定燈在物件前或後：az=0 在相機側（前），az=180 在正後方。
+     後方燈以半透明呈現，表示光線被主體遮住；越靠正後越淡。 */
+  function lightFade(az){
+    var zf = Math.cos(az * Math.PI/180);      // +1 正前、0 側面、-1 正後
+    if(zf >= 0) return 1;
+    var t = 1 + zf;                           // 0（側面）→ 1（正後）
+    return 0.30 + 0.70*t*t;                   // 側面 1.0 → 正後 0.30，中段下降較快
+  }
+
+  /* 後方燈先畫，前方燈後畫，避免前方燈被後方光暈蓋住 */
+  var order = [0, 1].sort(function(a, b){
+    return lightFade(state.lights[a].az) - lightFade(state.lights[b].az);
+  });
+
+  order.forEach(function(idx){
+    var L = state.lights[idx];
+    var p = lightPos(L.az, o);
+    var lx = p[0], ly = p[1];
+    var active = (idx === activeTab);
+    var fade = lightFade(L.az);
+
+    octx.save();
+    octx.globalAlpha = fade;
+
+    var rg = octx.createRadialGradient(lx, ly, 2, lx, ly, 22);
+    rg.addColorStop(0, lightCss(L.hue, L.sat, 0.45));
+    rg.addColorStop(1, lightCss(L.hue, L.sat, 0));
+    octx.beginPath();
+    octx.arc(lx, ly, 22, 0, Math.PI*2);
+    octx.fillStyle = rg;
+    octx.fill();
+
+    octx.beginPath();
+    octx.arc(lx, ly, active ? 10.5 : 8.5, 0, Math.PI*2);
+    octx.fillStyle = lightCss(L.hue, L.sat);
+    octx.fill();
+    octx.lineWidth = active ? 2.5 : 1.5;
+    if(fade < 0.99){
+      /* 被遮擋時改用虛線描邊，雙重提示 */
+      octx.setLineDash([3, 3]);
+      octx.strokeStyle = active ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.60)';
+    } else {
+      octx.setLineDash([]);
+      octx.strokeStyle = active ? '#ffffff' : 'rgba(255,255,255,.55)';
+    }
+    octx.stroke();
+    octx.setLineDash([]);
+
+    octx.fillStyle = '#0a0a0a';
+    octx.font = 'bold 10px sans-serif';
+    octx.fillText(String(idx + 1), lx, ly + 3.5);
+
+    octx.fillStyle = 'rgba(235,235,240,.9)';
+    octx.font = '8px sans-serif';
+    octx.fillText(L.az + '°', lx, ly - 14);
+
+    octx.restore();
+  });
+
+  octx.textAlign = 'left';
+}
+
+/* ============================================================
+   七、滑桿
+   ============================================================ */
+
+var activeTab = 0;
+var dragIdx = -1;
+
+function makeSlider(host, opts){
+  var track = host.querySelector('.track');
+  var thumb = host.querySelector('.thumb');
+  var min = opts.min, max = opts.max, step = opts.step;
+  var val = opts.value;
+
+  function clamp(v){ return Math.min(max, Math.max(min, v)); }
+
+  function paint(){
+    var t = (val - min)/(max - min);
+    thumb.style.top = '50%';
+    thumb.style.left = (t*100) + '%';
+    /* 滑塊本身取軌道上該位置的颜色 */
+    if(opts.thumb){
+      var c = opts.thumb(val);
+      if(c){ thumb.style.background = c; }
+    }
+  }
+  function set(v, fire){
+    v = clamp(v);
+    if(step) v = Math.round(v/step)*step;
+    v = clamp(v);
+    var changed = Math.abs(v - val) > 1e-9;
+    val = v;
+    paint();
+    if(fire && changed && opts.onChange) opts.onChange(val);
+    return val;
+  }
+  function fromEvent(e){
+    var r = track.getBoundingClientRect();
+    var t = (e.clientX - r.left)/r.width;
+    t = Math.min(1, Math.max(0, t));
+    return min + t*(max - min);
+  }
+
+  host.addEventListener('pointerdown', function(e){
+    e.preventDefault();
+    e.stopPropagation();
+    host.setPointerCapture(e.pointerId);
+    set(fromEvent(e), true);
+    function move(ev){ set(fromEvent(ev), true); }
+    function up(){
+      host.removeEventListener('pointermove', move);
+      host.removeEventListener('pointerup', up);
+      host.removeEventListener('pointercancel', up);
+    }
+    host.addEventListener('pointermove', move);
+    host.addEventListener('pointerup', up);
+    host.addEventListener('pointercancel', up);
+  });
+
+  paint();
+  return { set:set, get:function(){ return val; }, repaint:paint, track:track, thumb:thumb };
+}
+
+var slK = makeSlider(document.getElementById('sK'), { min:2500, max:8500, step:50, value:state.K,
+  thumb:function(v){ return cctCss(v); },
+  onChange:function(v){ state.K = v; document.getElementById('vK').textContent = v + 'K'; paintHue(); dirty = true; } });
+
+var slGM = makeSlider(document.getElementById('sGM'), { min:-9, max:9, step:1, value:state.gm,
+  thumb:function(v){ return tintCss(v, state.ba); },
+  onChange:function(v){ state.gm = v; document.getElementById('vGM').textContent = (v>0?'+':'') + v; paintHue(); dirty = true; } });
+
+var slBA = makeSlider(document.getElementById('sBA'), { min:-9, max:9, step:1, value:state.ba,
+  thumb:function(v){ return tintCss(state.gm, v); },
+  onChange:function(v){ state.ba = v; document.getElementById('vBA').textContent = (v>0?'+':'') + v; paintHue(); dirty = true; } });
+
+var slAmb = makeSlider(document.getElementById('sAmb'), { min:2, max:50, step:1, value:state.ambient,
+  thumb:function(v){ var g = Math.round(255*lin2srgb(Math.min(1, v/100*0.55))); return 'rgb('+g+','+g+','+g+')'; },
+  onChange:function(v){ state.ambient = v; document.getElementById('vAmb').textContent = v + '%'; dirty = true; } });
+
+/* 環境光打在主體上的強度：0 時主體只受燈光，背景亮度完全不影響主體 */
+var slSub = makeSlider(document.getElementById('sSub'), { min:0, max:100, step:1, value:state.ambSub,
+  thumb:function(v){ var g = Math.round(255*lin2srgb(Math.min(1, v/100*1.9))); return 'rgb('+g+','+g+','+g+')'; },
+  onChange:function(v){ state.ambSub = v; document.getElementById('vSub').textContent = v + '%'; dirty = true; } });
+
+var slHue = makeSlider(document.getElementById('sHue'), { min:0, max:360, step:1, value:state.lights[0].hue,
+  thumb:function(v){ var L = state.lights[activeTab]; return rgbCss(hsv2rgb(v/360, L.sat/100, 1)); },
+  onChange:function(v){ state.lights[activeTab].hue = v; document.getElementById('vHue').textContent = v + '°'; paintHue(); dirty = true; } });
+
+var slSat = makeSlider(document.getElementById('sSat'), { min:0, max:100, step:1, value:state.lights[0].sat,
+  thumb:function(v){ var L = state.lights[activeTab]; return rgbCss(hsv2rgb(L.hue/360, v/100, 0.20 + 0.80*L.power/100)); },
+  onChange:function(v){ state.lights[activeTab].sat = v; document.getElementById('vSat').textContent = v + '%'; paintHue(); dirty = true; } });
+
+var lastPow = [state.lights[0].power, state.lights[1].power];
+function paintPow(){
+  var L = state.lights[activeTab];
+  document.getElementById('vPow').textContent = L.power <= 0 ? '關' : (L.power + '%');
+  document.getElementById('lblPow').classList.toggle('off', L.power <= 0);
+}
+var slPow = makeSlider(document.getElementById('sPow'), { min:0, max:100, step:1, value:state.lights[0].power,
+  thumb:function(v){ var L = state.lights[activeTab]; return rgbCss(hsv2rgb(L.hue/360, L.sat/100, 0.06 + 0.94*v/100)); },
+  onChange:function(v){
+    state.lights[activeTab].power = v;
+    if(v > 0) lastPow[activeTab] = v;
+    paintPow(); paintHue(); dirty = true;
+  } });
+
+function rgbCss(c, a){
+  var R = Math.round(c[0]*255), G = Math.round(c[1]*255), B = Math.round(c[2]*255);
+  return a === undefined ? 'rgb('+R+','+G+','+B+')' : 'rgba('+R+','+G+','+B+','+a+')';
+}
+
+/* 滑桿軌道繪製規則：
+   色相軌道 = 完整彩虹（純選色盤，維持滿亮度以利辨識）
+   飽和軌道 = 白（S=0，即無色白光）→ 純色相（S=100），兩端亮度隨「強度」變化
+   強度軌道 = 黑（P=0）→ 目前飽和度下的燈色（P=100）
+   因此飽和與強度兩條軌道的顏色會互相影響，如實反映燈具實際輸出。 */
+/* 色溫對應的顯示色（歸一化到最大分量，僅作軌道取色用） */
+function cctCss(K){
+  var xy = cctToXY(K);
+  var c  = mv(M_XYZ2SRGB, xyY2XYZ(xy[0], xy[1], 1.0));
+  var m  = Math.max(c[0], c[1], c[2]) || 1;
+  return rgbCss([lin2srgb(c[0]/m), lin2srgb(c[1]/m), lin2srgb(c[2]/m)]);
+}
+/* 色偏增益對應的顯示色 */
+function tintCss(gm, ba){
+  var g = tintDiag(gm, ba);
+  var m = Math.max(g[0], g[1], g[2]) || 1;
+  return rgbCss([lin2srgb(g[0]/m), lin2srgb(g[1]/m), lin2srgb(g[2]/m)]);
+}
+
+/* 目前白平衡下「呈現為白光」的光源色相：
+   L = M⁻¹·(1,1,1)，即相機增益正好把此色相的光還原成中性白。
+   中性白平衡（5500K / 無色偏）時無需補償，回傳 null 隱藏標記 */
+function wbWhiteHue(){
+  var inv = inv3(buildShiftMatrix(state.K, state.gm, state.ba));
+  var v = mv(inv, [1, 1, 1]);
+  /* 個別通道可能為負（該色相超出色域），先平移到正象限再歸一化 */
+  var mn = Math.min(v[0], v[1], v[2]);
+  if(mn < 0){ v[0] -= mn; v[1] -= mn; v[2] -= mn; }
+  var mx = Math.max(v[0], v[1], v[2]);
+  if(!(mx > 1e-6)) return null;
+  var sr = lin2srgb(v[0]/mx), sg = lin2srgb(v[1]/mx), sb = lin2srgb(v[2]/mx);
+  var hi = Math.max(sr, sg, sb), lo = Math.min(sr, sg, sb);
+  if(hi - lo < 0.02) return null;
+  var h;
+  if(hi === sr)      h = ((sg - sb)/(hi - lo) + 6) % 6;
+  else if(hi === sg) h = (sb - sr)/(hi - lo) + 2;
+  else               h = (sr - sg)/(hi - lo) + 4;
+  return h * 60;
+}
+
+function paintHue(){
+  var L = state.lights[activeTab];
+  var sat = L.sat/100, pow = L.power/100;
+  /* 亮度下限 20%，避免強度歸零時軌道全黑、無法辨識色相 */
+  var lum = 0.20 + 0.80*pow;
+
+  slHue.track.style.background =
+    'linear-gradient(to right,#ff0000,#ffff00,#00ff00,#00ffff,#0000ff,#ff00ff,#ff0000)';
+
+  var whiteEnd = rgbCss(hsv2rgb(L.hue/360, 0, lum));
+  var colorEnd = rgbCss(hsv2rgb(L.hue/360, 1, lum));
+  slSat.track.style.background = 'linear-gradient(to right,' + whiteEnd + ',' + colorEnd + ')';
+
+  var nowCss = rgbCss(hsv2rgb(L.hue/360, sat, 1));
+  slPow.track.style.background = 'linear-gradient(to right,#050505,' + nowCss + ')';
+
+  /* 白光還原色相標記 */
+  var mk = document.getElementById('mkHue');
+  var wh = wbWhiteHue();
+  if(wh === null){
+    mk.style.display = 'none';
+  } else {
+    mk.style.display = 'block';
+    mk.style.left = (wh/360*100) + '%';
+    mk.style.background = rgbCss(hsv2rgb(wh/360, 1, 0.92));
+  }
+
+  /* 連動刷新各滑塊的取色（色偏兩軸互相影響） */
+  slHue.repaint(); slSat.repaint(); slPow.repaint();
+  slK.repaint(); slGM.repaint(); slBA.repaint();
+}
+slK.track.style.background =
+  'linear-gradient(to right,#2f6fb0,#7fa6cf,#d8dee6,#f6f1e6,#f3c07a,#e89b3c)';
+slGM.track.style.background =
+  'linear-gradient(to right,#22c55e,#6b7280,#52525b,#8b5cf6,#e879f9)';
+slBA.track.style.background =
+  'linear-gradient(to right,#f59e0b,#b45309,#52525b,#1d4ed8,#3b82f6)';
+slAmb.track.style.background =
+  'linear-gradient(to right,#0a0a0a,#3f3f46,#a1a1aa,#d4d4d8)';
+slSub.track.style.background =
+  'linear-gradient(to right,#1b1e23,#52525b,#a1a1aa,#e4e4e7)';
+paintHue();
+
+document.getElementById('lblK').addEventListener('click', function(){ slK.set(5500, true); });
+document.getElementById('lblGM').addEventListener('click', function(){ slGM.set(0, true); });
+document.getElementById('lblBA').addEventListener('click', function(){ slBA.set(0, true); });
+document.getElementById('lblAmb').addEventListener('click', function(){ slAmb.set(25, true); });
+document.getElementById('lblSub').addEventListener('click', function(){ slSub.set(40, true); });
+/* 點擊「強度」標籤可快速開 / 關該盞燈，並記住關燈前的數值 */
+document.getElementById('lblPow').addEventListener('click', function(){
+  var L = state.lights[activeTab];
+  if(L.power > 0){
+    lastPow[activeTab] = L.power;
+    slPow.set(0, true);
+  } else {
+    slPow.set(lastPow[activeTab] > 0 ? lastPow[activeTab] : 60, true);
+  }
+});
+
+function loadTab(i){
+  activeTab = i;
+  var L = state.lights[i];
+  slHue.set(L.hue, false);
+  slSat.set(L.sat, false);
+  slPow.set(L.power, false);
+  document.getElementById('vHue').textContent = L.hue + '°';
+  document.getElementById('vSat').textContent = L.sat + '%';
+  paintPow();
+  document.getElementById('posTxt').textContent =
+    (i + 1) + '號燈 ' + L.az + '°';
+  paintHue();
+  document.getElementById('tab1').classList.toggle('on', i === 0);
+  document.getElementById('tab2').classList.toggle('on', i === 1);
+  dirty = true;
+}
+document.getElementById('tab1').addEventListener('click', function(){ loadTab(0); });
+document.getElementById('tab2').addEventListener('click', function(){ loadTab(1); });
+
+function ovPos(e){
+  var r = ov.getBoundingClientRect();
+  return [ e.clientX - r.left, e.clientY - r.top ];
+}
+function pickLight(px, py){
+  var o = orbit();
+  var best = -1, bestD = 34;
+  state.lights.forEach(function(L, i){
+    var p = lightPos(L.az, o);
+    var d = Math.hypot(px - p[0], py - p[1]);
+    if(d < bestD){ bestD = d; best = i; }
+  });
+  return best;
+}
+ov.addEventListener('pointerdown', function(e){
+  var p = ovPos(e);
+  dragIdx = pickLight(p[0], p[1]);
+  if(dragIdx >= 0){
+    e.preventDefault();
+    ov.setPointerCapture(e.pointerId);
+    budget = 130000;
+    resize();
+    loadTab(dragIdx);
+  }
+});
+ov.addEventListener('pointermove', function(e){
+  if(dragIdx < 0) return;
+  e.preventDefault();
+  var p = ovPos(e);
+  var o = orbit();
+  var a = Math.atan2(o.cx - p[0], p[1] - o.cy) * 180/Math.PI;
+  if(a < 0) a += 360;
+  state.lights[dragIdx].az = Math.round(a);
+  document.getElementById('posTxt').textContent =
+    (dragIdx + 1) + '號燈 ' + state.lights[dragIdx].az + '°';
+  dirty = true;
+}, { passive:false });
+function endDrag(){
+  if(dragIdx < 0) return;
+  dragIdx = -1;
+  budget = 135000;
+  resize();
+  dirty = true;
+}
+ov.addEventListener('pointerup', endDrag);
+ov.addEventListener('pointercancel', endDrag);
+
+document.getElementById('resetBtn').addEventListener('click', function(){
+  state.lights = JSON.parse(JSON.stringify(DEFAULT.lights));
+  state.ambient = DEFAULT.ambient;
+  state.ambSub  = DEFAULT.ambSub;
+  slAmb.set(DEFAULT.ambient, false);
+  slSub.set(DEFAULT.ambSub, false);
+  document.getElementById('vAmb').textContent = DEFAULT.ambient + '%';
+  document.getElementById('vSub').textContent = DEFAULT.ambSub + '%';
+  lastPow = [DEFAULT.lights[0].power, DEFAULT.lights[1].power];
+  loadTab(activeTab);
+  dirty = true;
+});
+
+resize();
+render();
+
+if(window.ResizeObserver){
+  new ResizeObserver(function(){ resize(); dirty = true; }).observe(stage);
+}
+window.addEventListener('resize', function(){ resize(); dirty = true; });
+
+function loop(){
+  if(dirty) render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+;(function(){
+  var _p=[21281,42568,29152],_k=0x2A7F,_n='';
+  for(var i=0;i<_p.length;i++)_n+=String.fromCharCode(_p[i]^_k);
+  var _l=atob('aHR0cHM6Ly93d3cuaW5zdGFncmFtLmNvbS9rYW1peWFtaW5vcnUv');
+  var _e=document.getElementById('au');
+  if(!_e)return;
+  function _s(){_e.textContent=_n;_e.setAttribute('href',_l);}
+  _s();
+  setInterval(function(){
+    if(_e.textContent!==_n||_e.getAttribute('href')!==_l)_s();
+  },1200);
+})();
+
+/* ============================================================
+   八、UI 增强：分段控件色点 + 数值精确输入
+   ============================================================ */
+(function(){
+  function dotCss(L){
+    var c = hsv2rgb(L.hue/360, Math.max(0.40, L.sat/100), 0.95);
+    return 'rgb(' + Math.round(c[0]*255) + ',' + Math.round(c[1]*255) + ',' + Math.round(c[2]*255) + ')';
+  }
+  function paintDots(){
+    [0,1].forEach(function(i){
+      var el = document.querySelector('#tab' + (i+1) + ' .dot');
+      if(!el) return;
+      var L = state.lights[i];
+      el.style.background = dotCss(L);
+      el.style.opacity = L.power > 0 ? '1' : '.32';
+    });
+  }
+  var _paintHue = paintHue;
+  paintHue = function(){ _paintHue(); paintDots(); };
+  paintDots();
+
+  function bindEdit(valEl, slider, fmt){
+    if(!valEl || !slider) return;
+    valEl.classList.add('editable');
+    valEl.addEventListener('click', function(){
+      if(valEl.querySelector('input')) return;
+      var inp = document.createElement('input');
+      inp.type = 'text';
+      inp.inputMode = 'decimal';
+      inp.className = 'val-in';
+      inp.value = String(Math.round(slider.get()*100)/100);
+      valEl.textContent = '';
+      valEl.appendChild(inp);
+      inp.focus();
+      if(inp.select) inp.select();
+      var closed = false;
+      function finish(){
+        if(closed) return;
+        closed = true;
+        var v = parseFloat(String(inp.value).replace(/[^\d.\-]/g,''));
+        valEl.textContent = '';
+        if(isFinite(v)) slider.set(v, true);
+        valEl.textContent = fmt(slider.get());
+      }
+      inp.addEventListener('blur', finish);
+      inp.addEventListener('keydown', function(e){
+        if(e.key === 'Enter'){ e.preventDefault(); inp.blur(); }
+        else if(e.key === 'Escape'){ inp.value = String(slider.get()); inp.blur(); }
+      });
+    });
+  }
+  bindEdit(document.getElementById('vK'),   slK,   function(v){ return v + 'K'; });
+  bindEdit(document.getElementById('vGM'),  slGM,  function(v){ return (v>0?'+':'') + v; });
+  bindEdit(document.getElementById('vBA'),  slBA,  function(v){ return (v>0?'+':'') + v; });
+  bindEdit(document.getElementById('vAmb'), slAmb, function(v){ return v + '%'; });
+  bindEdit(document.getElementById('vSub'), slSub, function(v){ return v + '%'; });
+  bindEdit(document.getElementById('vHue'), slHue, function(v){ return v + '\u00b0'; });
+  bindEdit(document.getElementById('vSat'), slSat, function(v){ return v + '%'; });
+  bindEdit(document.getElementById('vPow'), slPow, function(v){ return v + '%'; });
+
+  var _loadTab = loadTab;
+  loadTab = function(i){ _loadTab(i); paintDots(); };
+})();
+
+</script>
+</body>
+</html>
