@@ -4,7 +4,7 @@
 
 單一檔案、零相依，雙擊 `index.html` 就能使用。
 
-<img width="1080" height="1991" alt="image" src="https://github.com/user-attachments/assets/ff5c8d8f-0a62-4c2e-b8ef-f4b33af4a979" />
+<img width="540" alt="image" src="https://github.com/user-attachments/assets/ff5c8d8f-0a62-4c2e-b8ef-f4b33af4a979" />
 
 
 ## 這個工具解決什麼問題
