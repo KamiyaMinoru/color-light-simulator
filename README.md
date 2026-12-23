@@ -2,7 +2,7 @@
 
 一套跑在手機瀏覽器裡的雙色燈佈光與白平衡預演工具。拖曳兩盞燈、調整色溫與色偏，即時看到半身人像在燈光下的成色變化。
 
-單一檔案、零相依，雙擊 `index.html` 就能使用。
+單一檔案、零相依，雙擊 [index.html](https://github.com/KamiyaMinoru/color-light-simulator/blob/main/index.html) 就能使用。
 
 <img width="540" alt="image" src="https://github.com/user-attachments/assets/ff5c8d8f-0a62-4c2e-b8ef-f4b33af4a979" />
 
